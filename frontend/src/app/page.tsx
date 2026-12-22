@@ -1,94 +1,177 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-interface Summary {
-  period: string;
-  scope1_tonnes: number;
-  scope2_tonnes: number;
-  scope3_tonnes: number;
-  total_tonnes: number;
-}
+import { useCallback, useEffect, useState } from "react";
+import ActivityPanel from "../components/ActivityPanel";
+import AuthBar from "../components/AuthBar";
+import ReferenceModals from "../components/ReferenceModals";
+import ScenarioPanel from "../components/ScenarioPanel";
+import { downloadReport, fetchInventory, fetchMe } from "../lib/api";
+import type { AuthUser, InventoryResponse } from "../lib/types";
 
 export default function EcoTrackDashboard() {
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [activities, setActivities] = useState<any[]>([]);
-  const [renPct, setRenPct] = useState(40);
-  const [evPct, setEvPct] = useState(25);
-  const [abated, setAbated] = useState<number | null>(null);
+  const [data, setData] = useState<InventoryResponse | null>(null);
+  const [periodId, setPeriodId] = useState<number | null>(null);
+  const [scope, setScope] = useState("");
+  const [category, setCategory] = useState("");
+  const [query, setQuery] = useState("");
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
+  const [modal, setModal] = useState<"none" | "period" | "factors">("none");
 
-  useEffect(() => {
-    fetch("http://localhost:8104/api/v1/inventory/")
-      .then((r) => r.json())
-      .then((d) => {
-        setSummary(d.summary);
-        setActivities(d.activities || []);
-      })
-      .catch(() => {});
+  const showNotice = useCallback((text: string, isError = false) => {
+    setNotice({ text, isError });
   }, []);
 
-  const previewAbatement = () => {
-    if (!summary) return;
-    const est = summary.scope2_tonnes * (renPct / 100) + summary.scope1_tonnes * 0.4 * (evPct / 100);
-    setAbated(Math.round(est * 1000) / 1000);
+  const loadInventory = useCallback(async (overridePeriod?: number | null) => {
+    try {
+      const pid = overridePeriod !== undefined ? overridePeriod : periodId;
+      const res = await fetchInventory({ periodId: pid, scope, category, q: query });
+      setData(res);
+      if (pid === null) setPeriodId(res.active_period_id);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : "Failed to load inventory.", true);
+    } finally {
+      setLoading(false);
+    }
+  }, [periodId, scope, category, query, showNotice]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("ecotrack_token");
+    if (!token) return;
+    fetchMe(token)
+      .then((me) => setUser({ username: me.username, token }))
+      .catch(() => {
+        localStorage.removeItem("ecotrack_token");
+        localStorage.removeItem("ecotrack_user");
+      });
+  }, []);
+
+  useEffect(() => {
+    loadInventory();
+  }, [loadInventory]);
+
+  const handleExport = async (kind: "csv" | "pdf") => {
+    if (!user || !data) {
+      showNotice("Sign in to export CSV or PDF audit reports.", true);
+      return;
+    }
+    try {
+      await downloadReport(kind, data.active_period_id, user.token);
+      showNotice(`Downloaded ${kind.toUpperCase()} report for ${data.summary.period}.`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : "Export failed.", true);
+    }
   };
 
-  return (
-    <main style={{ maxWidth: 1180, margin: "0 auto", padding: "1.5rem" }}>
-      <header style={{ borderBottom: "1px solid #22352f", paddingBottom: "0.75rem", marginBottom: "1.25rem" }}>
-        <h1 style={{ margin: 0, fontSize: "1.4rem", color: "#34d399" }}>EcoTrack — Carbon Accounting</h1>
-        <p style={{ margin: "0.25rem 0 0", color: "#93b2a8" }}>
-          Auditable Scope 1, 2 &amp; 3 GHG Inventory ({summary?.period || "FY2026-Q1"})
-        </p>
-      </header>
+  const summary = data?.summary ?? null;
 
-      {summary && (
-        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.85rem" }}>
+  return (
+    <main id="main-content" className="container">
+      <AuthBar
+        user={user}
+        periodName={summary?.period || "FY2026-Q1"}
+        onAuthChange={setUser}
+        onNotice={showNotice}
+      />
+
+      <section className="card toolbar" style={{ marginBottom: "1rem" }} aria-label="Reporting Controls">
+        <div className="row">
+          <label style={{ fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
+            Period:
+            <select
+              aria-label="Reporting Period"
+              className="input"
+              style={{ width: "auto" }}
+              value={periodId ?? data?.active_period_id ?? ""}
+              onChange={(e) => setPeriodId(Number(e.target.value))}
+            >
+              {(data?.periods || []).map((p) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.status})</option>
+              ))}
+            </select>
+          </label>
+          {user && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setModal("period")}>
+              + New Period
+            </button>
+          )}
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setModal("factors")}>
+            Emission Factors ({data?.factors.length ?? 0})
+          </button>
+        </div>
+
+        <div className="row">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExport("csv")}>
+            Export CSV
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => handleExport("pdf")}>
+            Export PDF Report
+          </button>
+        </div>
+      </section>
+
+      {notice && (
+        <div className={notice.isError ? "alert-error" : "alert-ok"} role="status" aria-live="polite">
+          {notice.text}
+        </div>
+      )}
+
+      {loading && !summary ? (
+        <p style={{ color: "var(--muted)" }}>Loading GHG inventory...</p>
+      ) : summary && (
+        <section className="kpi-grid" aria-label="Emissions Summary">
           {[
             ["Total Emissions", `${summary.total_tonnes} tCO2e`],
             ["Scope 1 (Direct)", `${summary.scope1_tonnes} tCO2e`],
             ["Scope 2 (Electricity)", `${summary.scope2_tonnes} tCO2e`],
             ["Scope 3 (Value Chain)", `${summary.scope3_tonnes} tCO2e`],
           ].map(([label, val]) => (
-            <article key={label} style={{ background: "#121d1a", border: "1px solid #22352f", borderRadius: 10, padding: "1rem" }}>
-              <div style={{ fontSize: "0.82rem", color: "#93b2a8" }}>{label}</div>
-              <div style={{ fontSize: "1.55rem", fontWeight: 800, marginTop: "0.25rem" }}>{val}</div>
+            <article key={label} className="card">
+              <div style={{ fontSize: "0.82rem", color: "var(--muted)" }}>{label}</div>
+              <div style={{ fontSize: "1.5rem", fontWeight: 800, marginTop: "0.25rem" }}>{val}</div>
             </article>
           ))}
         </section>
       )}
 
-      <section style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginTop: "1.25rem" }}>
-        <div style={{ background: "#121d1a", border: "1px solid #22352f", borderRadius: 10, padding: "1rem" }}>
-          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Reduction Scenario Modeler</h2>
-          <label style={{ display: "block", marginBottom: "0.6rem" }}>
-            Renewable Electricity Shift ({renPct}%)
-            <input type="range" min={0} max={100} value={renPct} onChange={(e) => setRenPct(Number(e.target.value))} style={{ width: "100%" }} />
-          </label>
-          <label style={{ display: "block", marginBottom: "0.75rem" }}>
-            Fleet Electrification ({evPct}%)
-            <input type="range" min={0} max={100} value={evPct} onChange={(e) => setEvPct(Number(e.target.value))} style={{ width: "100%" }} />
-          </label>
-          <button onClick={previewAbatement} style={{ background: "#34d399", color: "#052016", border: "none", padding: "0.5rem 1rem", borderRadius: 8, fontWeight: 700, cursor: "pointer" }}>
-            Calculate Abatement
-          </button>
-          {abated !== null && <p style={{ color: "#34d399", fontWeight: 700 }}>Projected Abatement: {abated} tCO2e</p>}
-        </div>
+      <div className="main-grid">
+        <ScenarioPanel
+          summary={summary}
+          scenarios={data?.scenarios || []}
+          user={user}
+          onRefresh={() => loadInventory()}
+          onNotice={showNotice}
+        />
+        <ActivityPanel
+          periodId={data?.active_period_id ?? null}
+          periodStatus={summary?.status || "open"}
+          activities={data?.activities || []}
+          totalActivities={data?.total_activities ?? 0}
+          factors={data?.factors || []}
+          user={user}
+          scopeFilter={scope}
+          categoryFilter={category}
+          searchQuery={query}
+          onFilterChange={(next) => {
+            if (next.scope !== undefined) setScope(next.scope);
+            if (next.category !== undefined) setCategory(next.category);
+            if (next.q !== undefined) setQuery(next.q);
+          }}
+          onRefresh={() => loadInventory()}
+          onNotice={showNotice}
+        />
+      </div>
 
-        <div style={{ background: "#121d1a", border: "1px solid #22352f", borderRadius: 10, padding: "1rem" }}>
-          <h2 style={{ marginTop: 0, fontSize: "1.05rem" }}>Auditable Activity Ledger</h2>
-          <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: "0.5rem" }}>
-            {activities.map((a) => (
-              <li key={a.id} style={{ background: "#182722", padding: "0.6rem", borderRadius: 8 }}>
-                <strong>{a.facility}</strong> · {a.factor__category} (Scope {a.factor__scope})
-                <div style={{ fontSize: "0.82rem", color: "#93b2a8" }}>
-                  {a.quantity} {a.factor__unit} → {a.co2e_kg} kg CO2e · Evidence: {a.evidence_ref || "N/A"}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <ReferenceModals
+        modal={modal}
+        factors={data?.factors || []}
+        user={user}
+        onClose={() => setModal("none")}
+        onPeriodCreated={async (pid) => { setPeriodId(pid); await loadInventory(pid); }}
+        onRefresh={() => loadInventory()}
+        onNotice={showNotice}
+      />
     </main>
   );
 }

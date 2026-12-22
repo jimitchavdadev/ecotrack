@@ -10,3 +10,6 @@ out/
 *.db
 *.log
 .DS_Store
+frontend/tsconfig.tsbuildinfo
+playwright-report/
+test-results/
