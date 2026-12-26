@@ -282,3 +282,7 @@ Observed on branch `audit/remediation`:
 1. Branch from `dev`.
 2. Enforce `<= 200` lines per source file (`make lint-lines`).
 3. Verify `pytest`, `tsc --noEmit`, `next build`, and `scripts/run_e2e.sh` pass before merging.
+
+## License
+
+Copyright 2026 Jimit Chavda. Licensed under the [Apache License, Version 2.0](LICENSE).
