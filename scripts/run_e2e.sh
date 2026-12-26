@@ -38,7 +38,5 @@ for _ in $(seq 1 30); do
 done
 
 rm -rf "$ROOT_DIR/frontend/test-results"
-NODE_PATH=/home/zoro/Roger/Projects/All-Stack/Environment/airsense/frontend/node_modules \
-  PLAYWRIGHT_BROWSERS_PATH=/home/zoro/.cache/ms-playwright \
-  /home/zoro/Roger/Projects/All-Stack/Environment/airsense/frontend/node_modules/.bin/playwright \
+npx playwright \
   test --config="$ROOT_DIR/frontend/playwright.config.mjs"
