@@ -5,7 +5,7 @@ const pwTestPath = (() => {
   try {
     return require.resolve("@playwright/test");
   } catch {
-    return "/home/zoro/Roger/Projects/All-Stack/Environment/airsense/frontend/node_modules/@playwright/test";
+    return '@playwright/test';
   }
 })();
 const { defineConfig } = require(pwTestPath);
