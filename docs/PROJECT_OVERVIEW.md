@@ -5,23 +5,13 @@
 ## 1. Purpose & Problem Statement
 - **Project ID:** `EN04`
 - **Category:** 8. Environmental & Energy Systems
-- **Directory:** `EN/ecotrack`
-- **Execution Notes:** Recovered & verified: Django+Pandas+Next.js 15, Pytest 1/1, next build passed, 474M (<1GB)
+- **Purpose:** Auditable Scope 1, 2, and 3 organisational GHG inventory, CSV activity ingestion, reduction scenario modeling, and CSV/PDF audit reporting.
 
-EcoTrack: Organisational Carbon Accounting is a self-contained software system built to solve domain operational, analytical, and workflow coordination challenges in **8. Environmental & Energy Systems**.
+## 2. Verified Stack & Capabilities
+- **Backend:** Django 6.1.4, Django REST Framework 3.18.3, `django-cors-headers`, Pandas 3.1.2, WeasyPrint 70.0, `psycopg`, `pytest`, `pytest-django`. (`celery` and `redis` are declared in `requirements.txt` for future async use.)
+- **Frontend:** Next.js 15.5.31, React 19, TypeScript 5.7.3.
+- **API Endpoints:** 15 routes under `/api/v1/` plus `/admin/`.
+- **Data Models:** 4 domain models (`ReportingPeriod`, `EmissionFactor`, `ActivityRecord`, `ReductionScenario`) with DB check constraints.
 
-## 2. Core Value Proposition & Main Features
-Observed implemented stack and capabilities:
-- **Backend dependencies:** Django, celery, django-cors-headers, djangorestframework, pandas, psycopg[binary], pytest, pytest-django, redis, weasyprint
-- **Frontend dependencies:** @types/node, @types/react, @types/react-dom, next, react, react-dom, typescript
-- **Infrastructure containers:** Local services
-- **API Endpoints detected:** 7
-- **Data Entities / Tables detected:** 4
-
-## 3. Target Users & Roles
-- **Operators / Analysts:** Inspect domain telemetry, records, and operational metrics via the web/mobile UI.
-- **Coordinators / Administrators:** Submit records, trigger domain workflows, and verify approvals or reconciliations.
-
-## 4. Current Development Status
-- Tracker Status: `COMPLETED` (Last verified: 2026-12-20)
-- Summary from `PROJECT_STATUS.md` / `EXECUTION_TRACKER.md`: Recovered & verified: Django+Pandas+Next.js 15, Pytest 1/1, next build passed, 474M (<1GB)
+## 3. Current Status
+- Audited and remediated on branch `audit/remediation`: backend pytest (6/6), `make lint-lines`, `tsc --noEmit`, `next build`, and Playwright live Chromium E2E (1/1) all pass.

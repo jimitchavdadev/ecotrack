@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "EcoTrack — Organisational Carbon Accounting",
@@ -8,7 +9,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: "#0b1110", color: "#ebf4f1", fontFamily: "system-ui, sans-serif" }}>
+      <body>
+        <a href="#main-content" className="skip-link">Skip to main content</a>
         {children}
       </body>
     </html>

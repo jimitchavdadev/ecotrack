@@ -1,2 +1,3 @@
 # EcoTrack — Project Status
-Phase 9–10: Django backend + Next.js frontend implemented; verifying tests and Git delivery.
+
+Remediation & Verification Complete on `audit/remediation`: Django REST backend (auth, validation, period locking, CSV/PDF exports, DB constraints), Next.js 15 responsive dashboard, 6 backend pytest tests, and Playwright live browser E2E verified.
